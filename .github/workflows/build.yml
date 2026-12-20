@@ -3,25 +3,66 @@ name: ABIT FF GLORY BOT APK Builder
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'ABIT_FF_GLORY_BOTS1.zip'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract Source ZIP
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract Android Project
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
           mkdir -p source
           unzip -o ABIT_FF_GLORY_BOTS1.zip -d source
 
-      - name: Locate Android Project
+      - name: Locate Project
         run: |
-          find source -name gradlew -type f
-          find source -name build.gradle -o -name build.gradle.kts
-          find source -name AndroidManifest.xml
+          PROJECT="source/ABIT_FF_GLORY_BOTS"
+          test -f "$PROJECT/settings.gradle.kts"
+          test -f "$PROJECT/build.gradle.kts"
+          test -f "$PROJECT/app/build.gradle.kts"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        run: |
+          cd "$PROJECT"
+          gradle --no-daemon --max-workers=2 assembleDebug
+
+      - name: Verify APK
+        run: |
+          find "$PROJECT/app/build/outputs/apk" -type f -name "*.apk"
+          test -n "$(find "$PROJECT/app/build/outputs/apk" -type f -name "*.apk")"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ABIT-FF-GLORY-BOT-APK
+          path: source/ABIT_FF_GLORY_BOTS/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
           
