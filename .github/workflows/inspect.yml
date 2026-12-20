@@ -1,0 +1,40 @@
+name: Inspect ABIT FF Glory ZIP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir -p extracted
+          unzip -o ABIT_FF_GLORY_BOTS1.zip -d extracted
+
+      - name: Inspect Project
+        run: |
+          echo "===== PROJECT FILES ====="
+          find extracted -maxdepth 5 -type f | head -300
+
+          echo "===== ANDROID FILES ====="
+          find extracted -type f \( \
+            -name "gradlew" -o \
+            -name "settings.gradle" -o \
+            -name "settings.gradle.kts" -o \
+            -name "build.gradle" -o \
+            -name "AndroidManifest.xml" \
+          \)
+
+          echo "===== PYTHON FILES ====="
+          find extracted -type f \( \
+            -name "main.py" -o \
+            -name "requirements.txt" \
+          \)
+          
