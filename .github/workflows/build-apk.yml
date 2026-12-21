@@ -1,0 +1,65 @@
+name: ABIT GOLORY APK BUILDER
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate and extract ZIP
+        run: |
+          set -e
+          ZIP=$(find . -type f -iname "ABIT_FF_GLORY_BOTS1.zip" | head -1)
+          test -n "$ZIP"
+          mkdir source
+          unzip -q "$ZIP" -d source
+          find source -maxdepth 5 -type f | head -200
+
+      - name: Locate Gradle project
+        id: project
+        run: |
+          set -e
+          FILE=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
+          if [ -z "$FILE" ]; then
+            echo "Android Gradle project not found in ZIP"
+            exit 1
+          fi
+          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          set -e
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug --stacktrace
+          else
+            echo "Gradle wrapper missing"
+            exit 1
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ABIT-GOLORY-APK
+          path: source/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          
